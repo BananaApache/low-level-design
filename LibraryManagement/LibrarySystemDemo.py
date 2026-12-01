@@ -1,4 +1,5 @@
 
+import unittest
 from datetime import date, timedelta
 
 """
@@ -97,108 +98,61 @@ class LibrarySystem:
             output += f"{self.members_map[id]} is checking out: [{self.members_map[id].get_loans()}]\n"
         return output
 
-
-def main():
-    books = [Book("1", 1), Book("2", 2), Book("3", 3), Book("4", 4)]
-    members = [Member("1", 1), Member("2", 2), Member("3", 3)]
-    library_system = LibrarySystem(books, members)
     
-    # checkout 1 book
-    library_system.checkout_book(books[0], members[0], date.today())
-    assert (len(members[0].loans) == 1)
+class TestLibrarySystem(unittest.TestCase):
+    def setUp(self):
+        self.books = [Book("1", 1), Book("2", 2), Book("3", 3), Book("4", 4)]
+        self.members = [Member("1", 1), Member("2", 2), Member("3", 3)]
+        self.library_system = LibrarySystem(self.books, self.members)
     
-    # return that 1 book
-    library_system.return_book(books[0], members[0], date.today())
-    assert (len(members[0].loans) == 0)
-
-    # checkout same book
-    try:
-        library_system.checkout_book(books[0], members[0], date.today())
-        library_system.checkout_book(books[0], members[0], date.today())
-        assert False
-    except ValueError:
-        library_system.return_book(books[0], members[0], date.today())
-
-    # checkout 4 books
-    library_system.checkout_book(books[0], members[0], date.today())
-    library_system.checkout_book(books[1], members[0], date.today())
-    library_system.checkout_book(books[2], members[0], date.today())
-    try:
-        library_system.checkout_book(books[3], members[0], date.today())
-        assert False
-    except ValueError:
-        library_system.return_book(books[0], members[0], date.today())
-        library_system.return_book(books[1], members[0], date.today())
-        library_system.return_book(books[2], members[0], date.today())
+    def test_checkout_one_book(self):
+        self.library_system.checkout_book(self.books[0], self.members[0], date.today())
+        self.assertEqual(len(self.members[0].loans), 1)
         
-    # return a book that hasnt been checked out
-    library_system.return_book(books[1], members[1], date.today())
-    assert (len(members[1].loans) == 0)
-    
-    # test search
-    library_system.checkout_book(books[0], members[0], date.today())
-    assert (str(library_system.search(books[0])) == str(members[0]))
-    library_system.return_book(books[0], members[0], date.today())
-    
-    # test one member fees
-    library_system.checkout_book(books[0], members[0], date(2026, 1, 1))
-    library_system.return_book(books[0], members[0], date(2026, 1, 16))
-    assert (members[0].fees == 1), f"{members[0].fees=}"
-    members[0].fees = 0
+    def test_return_one_book(self):
+        self.library_system.return_book(self.books[0], self.members[0], date.today())
+        self.assertEqual(len(self.members[0].loans), 0)
+        
+    def test_checkout_same_book(self):
+        with self.assertRaises(ValueError):
+            self.library_system.checkout_book(self.books[0], self.members[0], date.today())
+            self.library_system.checkout_book(self.books[0], self.members[0], date.today())
+        self.library_system.return_book(self.books[0], self.members[0], date.today())
 
-    # test library system check fees
-    library_system.checkout_book(books[0], members[0], date(2026, 1, 10))
-    assert (library_system.check_fees(members[0], date(2026, 1, 30)) == 6), f"{library_system.check_fees(members[0], date(2026, 1, 30))=}"
+    def test_checkout_four_books(self):
+        self.library_system.checkout_book(self.books[0], self.members[0], date.today())
+        self.library_system.checkout_book(self.books[1], self.members[0], date.today())
+        self.library_system.checkout_book(self.books[2], self.members[0], date.today())
+        with self.assertRaises(ValueError):
+            self.library_system.checkout_book(self.books[3], self.members[0], date.today())
 
-    # test fees for returned book and additional fees for book still checked out
-    library_system.return_book(books[0], members[0], date(2026, 1, 25))
-    library_system.checkout_book(books[0], members[0], date(2026, 1, 1))
-    assert (library_system.check_fees(members[0], date(2026, 1, 16)) == 2)
-
-    # -------------
-    print("All tests passed")
+    def test_return_available_book(self):
+        self.library_system.return_book(self.books[1], self.members[1], date.today())
+        self.assertEqual(len(self.members[1].loans), 0)
     
+    def test_search(self):
+        self.library_system.checkout_book(self.books[0], self.members[0], date.today())
+        self.assertEqual(str(self.library_system.search(self.books[0])), str(self.members[0]))
+    
+    def test_one_member_fees(self):
+        library_system, books, members = self.library_system, self.books, self.members
+        library_system.checkout_book(books[0], members[0], date(2026, 1, 1))
+        library_system.return_book(books[0], members[0], date(2026, 1, 16))
+        assert (members[0].fees == 1), f"{members[0].fees=}"
+    
+    def test_library_system_check_fees(self):
+        library_system, books, members = self.library_system, self.books, self.members
+        library_system.checkout_book(books[0], members[0], date(2026, 1, 10))
+        assert (library_system.check_fees(members[0], date(2026, 1, 30)) == 6), f"{library_system.check_fees(members[0], date(2026, 1, 30))=}"
+    
+    def test_fees_returned_book_additional_fees_book_checked_out(self):
+        library_system, books, members = self.library_system, self.books, self.members
+        library_system.checkout_book(books[0], members[0], date(2026, 1, 10))
+        library_system.return_book(books[0], members[0], date(2026, 1, 25))
+        library_system.checkout_book(books[0], members[0], date(2026, 1, 1))
+        self.assertEqual(library_system.check_fees(members[0], date(2026, 1, 16)), 2)
+
 
 if __name__ == "__main__":
-    main()
-    
-    
-# class TestLibrarySystem(unittest.TestCase):
-#     def setUp(self):
-#         self.books = [Book("1", 1), Book("2", 2), Book("3", 3), Book("4", 4)]
-#         self.members = [Member("1", 1), Member("2", 2), Member("3", 3)]
-#         self.library_system = LibrarySystem(self.books, self.members)
-    
-#     def test_checkout_one_book(self):
-#         self.library_system.checkout_book(self.books[0], self.members[0])
-#         self.assertEqual(len(self.members[0].loans), 1)
-        
-#     def test_return_one_book(self):
-#         self.library_system.return_book(self.books[0], self.members[0])
-#         self.assertEqual(len(self.members[0].loans), 0)
-        
-#     def test_checkout_same_book(self):
-#         with self.assertRaises(ValueError):
-#             self.library_system.checkout_book(self.books[0], self.members[0])
-#             self.library_system.checkout_book(self.books[0], self.members[0])
-#         self.library_system.return_book(self.books[0], self.members[0])
-
-#     def test_checkout_four_books(self):
-#         self.library_system.checkout_book(self.books[0], self.members[0])
-#         self.library_system.checkout_book(self.books[1], self.members[0])
-#         self.library_system.checkout_book(self.books[2], self.members[0])
-#         with self.assertRaises(ValueError):
-#             self.library_system.checkout_book(self.books[3], self.members[0])
-
-#     def test_return_available_book(self):
-#         self.library_system.return_book(self.books[1], self.members[1])
-#         self.assertEqual(len(self.members[1].loans), 0)
-    
-#     def test_search(self):
-#         self.library_system.checkout_book(self.books[0], self.members[0])
-#         self.assertEqual(str(self.library_system.search(self.books[0])), str(self.members[0]))
-
-
-# if __name__ == "__main__":
-#     unittest.main()
+    unittest.main()
 
