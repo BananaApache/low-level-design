@@ -18,6 +18,10 @@
 - if late, member is charged $1 per day
 - check members outstanding fees
 
+- STAGE 3
+- report for all overdue books (sorted by date)
+    - book title, member who borrowed it, overdue date
+
 ## CLASSES
 
 - LibrarySystem
@@ -28,7 +32,7 @@
     - title
     - isbn
     - availability status
-    
+    - 
 - Member
     - name
     - member ID

@@ -8,7 +8,7 @@ Book: title, isbn, is_available, loaned_to, checked_out_date
 Member: name, member_id
     - get_loans
 LibrarySystem: books_map, members_map
-    - add_book, checkout_book, return_book, search
+    - add_book, checkout_book, return_book, search, report_overdues
 
 """
 
@@ -92,6 +92,24 @@ class LibrarySystem:
                 total_fees += delta.days - 14
         return member.fees + total_fees
         
+    def report_overdues(self, variable_date: date) -> list[tuple[int, Book]]:
+        overdues = []
+        for isbn in self.books_map.keys():
+            book = self.books_map[isbn]
+            if not book.is_available:
+                delta = variable_date - book.checked_out_date
+                if delta > timedelta(days=14): # book is overdue
+                    overdues.append( (delta.days - 14, book) )
+        return sorted(overdues, key=lambda t: t[0], reverse=True)
+
+    def display_report_overdues(self, report: list[tuple[int, Book]]):
+        for delta, book in report:
+            print("---")
+            print(book.title)
+            print(book.loaned_to)
+            print(f"{delta} days overdue")
+            print("---")
+        
     def __str__(self):
         output = ""
         for id in self.members_map.keys():
@@ -151,6 +169,30 @@ class TestLibrarySystem(unittest.TestCase):
         library_system.return_book(books[0], members[0], date(2026, 1, 25))
         library_system.checkout_book(books[0], members[0], date(2026, 1, 1))
         self.assertEqual(library_system.check_fees(members[0], date(2026, 1, 16)), 2)
+        
+    def test_report_overdues(self):
+        library_system, books, members = self.library_system, self.books, self.members
+        library_system.checkout_book(books[0], members[0], date(2026, 1, 1))
+        library_system.checkout_book(books[1], members[0], date(2026, 1, 2))
+        
+        # should look like
+        # ---
+        # 1
+        # 1 (#1)
+        # 15 days overdue
+        # ---
+        # ---
+        # 2
+        # 1 (#1)
+        # 14 days overdue
+        # ---
+        
+        report = library_system.report_overdues(date(2026, 1, 30))
+        
+        self.assertEqual(report[0][1].title, "1")
+        self.assertEqual(report[1][1].title, "2")
+        self.assertEqual(report[0][0], 15)
+        self.assertEqual(report[1][0], 14)
 
 
 if __name__ == "__main__":
