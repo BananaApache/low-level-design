@@ -5,7 +5,7 @@ Parking Lot System
 
 Vehicle: license_plate, is_parked, size
 Spot: number, vehicle, size
-ParkingLot: spots, revenue
+ParkingLot: spots, revenue, revenue_map
     - park, leave, report_available, report_taken
 
 s1
@@ -17,6 +17,16 @@ check total revenues
 spot: +start_time
 ParkingLot: +revenue
 
+s4
+prcing change
+change to enum
+COMPACT = 1/hr
+REGULAR = 2/hr
+LARGE   = 3/hr
+
+generate summary
+for each size, show number of spots, number of taken, total revenue earned
+ParkingLot: +revenue_map
 """
 
 import unittest
@@ -25,11 +35,20 @@ from datetime import datetime
 from enum import Enum
 import math
 
+
 class Size(Enum):
     COMPACT = 1
     REGULAR = 2
     LARGE = 3
-
+    
+    def hourly_rate(self) -> int:
+        return {
+            Size.COMPACT: 1,
+            Size.REGULAR: 2,
+            Size.LARGE: 3
+        }[self]
+        
+        
 @dataclass
 class Vehicle:
     license_plate: int
@@ -53,6 +72,7 @@ class ParkingLotSystem:
 
         self.spots_map: dict[int, Spot] = spots_map
         self.revenue = 0
+        self.revenue_map: dict[Size, int] = {Size.COMPACT: 0, Size.REGULAR: 0, Size.LARGE: 0}
     
     def park(self, vehicle: Vehicle, spot: Spot, start_time: datetime):
         if spot.vehicle:
@@ -80,8 +100,9 @@ class ParkingLotSystem:
 
         spot.vehicle.is_parked = False
         spot.vehicle = None
-        revenue = (end_time - spot.start_time).total_seconds() / 3600
-        self.revenue += math.ceil(revenue) * 2
+        revenue = math.ceil((end_time - spot.start_time).total_seconds() / 3600) * spot.size.hourly_rate()
+        self.revenue += revenue
+        self.revenue_map[spot.size] += revenue
         spot.start_time = None
     
     def report_available_spots(self) -> list[Spot]:
@@ -89,7 +110,17 @@ class ParkingLotSystem:
     
     def report_taken_spots(self) -> list[Spot]:
         return list(filter(lambda s: s.vehicle is not None, self.spots_map.values()))
-
+    
+    def report_summary(self):
+        """for each size, show how many spots, how many are occupied, total revenue earned from that size"""
+        occupied = {Size.COMPACT: 0, Size.REGULAR: 0, Size.LARGE: 0}
+        spots = {Size.COMPACT: 0, Size.REGULAR: 0, Size.LARGE: 0}
+        for number in self.spots_map.keys():
+            spot = self.spots_map[number]
+            occupied[spot.size] += 1 if spot.vehicle is not None else 0
+            spots[spot.size] += 1
+        return {"occupied": occupied, "spots": spots, "revenue": self.revenue_map}
+        
 
 class TestParkingLotSystem(unittest.TestCase):
     def setUp(self):
@@ -163,11 +194,35 @@ class TestParkingLotSystem(unittest.TestCase):
         [v1,v2,v3], [s1,s2,s3,s4], parking_lot = self.vehicles, self.spots, self.parking_lot
         parking_lot.park(v1, s1, datetime(2026, 1, 1, 1, 0))
         parking_lot.leave(s1, datetime(2026, 1, 1, 3, 0))
-        self.assertEqual(parking_lot.revenue, 4)
+        self.assertEqual(parking_lot.revenue, 2)
         parking_lot.park(v2, s3, datetime(2026, 1, 1, 1, 0))
-        self.assertEqual(parking_lot.revenue, 4)
+        self.assertEqual(parking_lot.revenue, 2)
         parking_lot.leave(s3, datetime(2026, 1, 1, 3, 30))
-        self.assertEqual(parking_lot.revenue, 10)
+        self.assertEqual(parking_lot.revenue, 8)
+        parking_lot.park(v3, s4, datetime(2026, 1, 1, 1, 0))
+        parking_lot.leave(s4, datetime(2026, 1, 1, 3, 30))
+        self.assertEqual(parking_lot.revenue, 17)
+
+    def test_report_summary(self):
+        [v1,v2,v3], [s1,s2,s3,s4], parking_lot = self.vehicles, self.spots, self.parking_lot
+        parking_lot.park(v1, s1, datetime(2026, 1, 1, 1, 0))
+        parking_lot.leave(s1, datetime(2026, 1, 1, 3, 0))
+        parking_lot.park(v2, s3, datetime(2026, 1, 1, 1, 0))
+        parking_lot.leave(s3, datetime(2026, 1, 1, 3, 30))
+        parking_lot.park(v3, s4, datetime(2026, 1, 1, 1, 0))
+        parking_lot.leave(s4, datetime(2026, 1, 1, 3, 30))
+        parking_lot.park(v1, s1, datetime(2026, 1, 1, 1, 0))
+        parking_lot.park(v2, s3, datetime(2026, 1, 1, 1, 0))
+
+        report_summary = parking_lot.report_summary()
+        self.assertEqual(report_summary["occupied"][Size.COMPACT], 1)
+        self.assertEqual(report_summary["occupied"][Size.REGULAR], 1)
+        self.assertEqual(report_summary["revenue"][Size.COMPACT], 2)
+        self.assertEqual(report_summary["revenue"][Size.REGULAR], 6)
+        self.assertEqual(report_summary["revenue"][Size.LARGE], 9)
+        self.assertEqual(report_summary["spots"][Size.COMPACT], 2)
+        self.assertEqual(report_summary["spots"][Size.REGULAR], 1)
+        self.assertEqual(report_summary["spots"][Size.LARGE], 1)
 
 if __name__ == "__main__":
     unittest.main()
