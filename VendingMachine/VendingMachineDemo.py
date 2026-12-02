@@ -19,10 +19,17 @@ s2
 > DEV mode view log
 > new TRANSACTION class with time_bought, item_bought, money_paid, change
 
+s4
+> new Enum ItemType: drink, snack, candy
+> has tax rates: drink = 0.08, snack = 0.05, candy = 0.03
+> sales report for total revenue per item type only in DEV mode
+
 State: DEV, IDLE, WAITING
-VendingMachine: ACCEPTED_MONEY, items, state, selected, inserted, revenue, log
-    - select, buy, cancel, restock, get_quantity, dev_mode, get_log
-Item: number, cost
+ItemType: DRINK, SNACK, CANDY
+    - tax_rate
+VendingMachine: ACCEPTED_MONEY, items, state, selected, inserted, revenue, log, sales_report
+    - select, buy, cancel, restock, get_quantity, dev_mode, get_log, get_sales_report
+Item: number, cost, type
 Transaction: time_bought, item, money, change
 
 """
@@ -39,10 +46,24 @@ class State(Enum):
     DEV = 3
 
 
+class ItemType(Enum):
+    DRINK = 1
+    SNACK = 2
+    CANDY = 3
+    
+    def tax_rate(self) -> float:
+        return {
+            ItemType.DRINK: 1.08,
+            ItemType.SNACK: 1.05,
+            ItemType.CANDY: 1.03
+        }[self]
+
+
 @dataclass
 class Item:
     code: int
     cost: float
+    type: ItemType
 
 
 @dataclass
@@ -69,7 +90,7 @@ class VendingMachine:
         self.revenue: float = 0.0
         self.log: list[Transaction] = []
     
-    def select(self, code: int):
+    def select(self, code: int) -> float:
         if self.state != State.IDLE:
             raise ValueError(f"STATE needs to be idle")
         if code not in self.items_map:
@@ -79,6 +100,7 @@ class VendingMachine:
         
         self.state = State.WAITING
         self.selected = code
+        return round(self.items_map[code][0].cost * self.items_map[code][0].type.tax_rate(), 2)
 
     def buy(self, money: float, some_datetime: datetime | None = None) -> float | None:
         if self.state != State.WAITING:
@@ -89,14 +111,15 @@ class VendingMachine:
             some_datetime = datetime.now()
 
         item = self.items_map[self.selected][0]
+        post_tax_cost = round(item.cost * item.type.tax_rate(), 2)
         self.inserted += money
-        if self.inserted < item.cost:
+        if self.inserted < post_tax_cost:
             self.state = State.WAITING
             return None
         
         self.items_map[self.selected].pop()
-        self.revenue += item.cost
-        change = self.inserted - item.cost
+        self.revenue += post_tax_cost
+        change = round(self.inserted - post_tax_cost, 2)
         
         self.log.append(Transaction(some_datetime, item, self.inserted, change))
         
@@ -146,7 +169,7 @@ class VendingMachine:
 
 class TestClass(unittest.TestCase):
     def setUp(self):
-        self.items = [Item(1, 1.0), Item(1, 1.0), Item(1, 1.0), Item(2, 2.0), Item(2, 2.0), Item(3, 3.0)]
+        self.items = [Item(1, 1.0, ItemType.DRINK), Item(1, 1.0, ItemType.DRINK), Item(1, 1.0, ItemType.DRINK), Item(2, 2.0, ItemType.SNACK), Item(2, 2.0, ItemType.SNACK), Item(3, 3.0, ItemType.CANDY)]
         self.vending_machine = VendingMachine(self.items)
     
     def test_select(self):
@@ -172,16 +195,18 @@ class TestClass(unittest.TestCase):
             vending_machine.buy(1.0)
         vending_machine.select(1)
         change = vending_machine.buy(5.0)
-        self.assertEqual(change, 4.0)
+        self.assertEqual(change, 3.92)
         self.assertEqual(len(vending_machine.items_map[1]), 2)
         vending_machine.select(2)
         change = vending_machine.buy(1.0)
         change = vending_machine.buy(1.0)
-        self.assertEqual(change, 0.0)
+        change = vending_machine.buy(1.0)
+        self.assertEqual(change, 0.9)
         vending_machine.select(3)
         self.assertIsNone(vending_machine.buy(1.0))
         self.assertIsNone(vending_machine.buy(1.0))
-        self.assertEqual(vending_machine.buy(1.0), 0.0)
+        self.assertIsNone(vending_machine.buy(1.0))
+        self.assertEqual(vending_machine.buy(1.0), 0.91)
         
     def test_buy_with_rejected(self):
         vending_machine = self.vending_machine
@@ -218,12 +243,14 @@ class TestClass(unittest.TestCase):
         vending_machine = self.vending_machine
         vending_machine.select(1)
         vending_machine.buy(1.0)
-        self.assertEqual(vending_machine.revenue, 1.0)
+        vending_machine.buy(1.0)
+        self.assertEqual(vending_machine.revenue, 1.08)
         vending_machine.select(3)
         vending_machine.buy(1.0)
         vending_machine.buy(1.0)
         vending_machine.buy(1.0)
-        self.assertEqual(vending_machine.revenue, 4.0)
+        vending_machine.buy(1.0)
+        self.assertEqual(vending_machine.revenue, 4.17)
         
     def test_revenue_after_cancel(self):
         vending_machine = self.vending_machine
@@ -235,7 +262,7 @@ class TestClass(unittest.TestCase):
         vending_machine = self.vending_machine
         vending_machine.select(1)
         vending_machine.buy(5.0)
-        self.assertEqual(vending_machine.revenue, 1.0)
+        self.assertEqual(vending_machine.revenue, 1.08)
         
     def test_get_quantity(self):
         vending_machine = self.vending_machine
@@ -244,12 +271,13 @@ class TestClass(unittest.TestCase):
         self.assertEqual(vending_machine.get_quantity(3), 1)
         vending_machine.select(1)
         vending_machine.buy(1.0)
+        vending_machine.buy(1.0)
         self.assertEqual(vending_machine.get_quantity(1), 2)
         
     def test_restock(self):
         vending_machine = self.vending_machine
         self.assertEqual(vending_machine.get_quantity(1), 3)
-        vending_machine.restock(Item(1, 1.0))
+        vending_machine.restock(Item(1, 1.0, ItemType.DRINK))
         self.assertEqual(vending_machine.get_quantity(1), 4)
         
     def test_toggle_dev_mode(self):
@@ -276,12 +304,13 @@ class TestClass(unittest.TestCase):
         with self.assertRaises(ValueError):
             vending_machine.get_log()
         vending_machine.buy(1.0, datetime(2026, 1, 1, 1, 0))
+        vending_machine.buy(1.0, datetime(2026, 1, 1, 1, 0))
         vending_machine.toggle_dev_mode() # on
         log = vending_machine.get_log()
         vending_machine.toggle_dev_mode() # off
-        self.assertEqual(log[0].item, Item(1, 1.0))
-        self.assertEqual(log[0].money, 1.0)
-        self.assertEqual(log[0].change, 0.0)
+        self.assertEqual(log[0].item, Item(1, 1.0, ItemType.DRINK))
+        self.assertEqual(log[0].money, 2.0)
+        self.assertEqual(log[0].change, 0.92)
         self.assertEqual(log[0].time_bought, datetime(2026, 1, 1, 1, 0))
         
 
