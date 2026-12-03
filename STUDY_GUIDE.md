@@ -1,3 +1,35 @@
+# Interview Checklist
+
+## When you get the prompt
+- Ask 3-5 clarifying questions before anything else (limits, uniqueness, edge cases)
+- Don't assume — if it's ambiguous, ask
+
+## Before coding
+- Describe your classes, their fields, and who owns the logic — out loud
+- Say WHY you're making a choice, don't wait to be asked
+- Keep a quick notes block at the top of your file (classes + key fields)
+
+## While coding
+- Validate inputs: check existence before access, check state before transitions
+- Build the simplest version first, then extend
+- Test each method right after writing it — don't batch
+- Raise exceptions for invalid operations, not print
+- Check order of validations — e.g., check if key exists before checking its value
+- Use None + guard for mutable defaults, never [] or list()
+
+## When you finish a stage
+- Run your tests
+- Check: did I miss part of the requirements?
+- Check: am I testing both inclusion AND exclusion?
+- Check: am I testing the error/failure cases, not just the happy path?
+
+## Communication
+- Think out loud — say what you're considering and why
+- When stuck, talk through what you know before going silent
+- Mention trade-offs unprompted: "I put X here because Y"
+
+---
+
 # Python Interview Quick Reference
 
 ## datetime
