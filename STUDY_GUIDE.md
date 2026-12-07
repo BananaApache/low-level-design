@@ -10,12 +10,16 @@
 - Keep a quick notes block at the top of your file (classes + key fields)
 
 ## While coding
+- Give every entity an ID — every class the system tracks should be identifiable
+- System class methods take IDs, not objects — look up internally, validate existence
+- Store entities in `dict[int, Entity]` maps for O(1) lookup
 - Validate inputs: check existence before access, check state before transitions
 - Build the simplest version first, then extend
 - Test each method right after writing it — don't batch
 - Raise exceptions for invalid operations, not print
 - Check order of validations — e.g., check if key exists before checking its value
 - Use None + guard for mutable defaults, never [] or list()
+- When looping to search/validate, check ALL items before acting — don't return or raise on the first one
 
 ## When you finish a stage
 - Run your tests
@@ -143,6 +147,42 @@ class Member:
     loans: dict = field(default_factory=dict)
 ```
 
+## Date range overlap
+
+```python
+# two ranges overlap if: start_a < end_b AND start_b < end_a
+def has_overlap(start_a, end_a, start_b, end_b):
+    return start_a < end_b and start_b < end_a
+```
+
+## Iterating over an Enum
+
+```python
+# iterate all members — useful for initializing maps
+{cat: [] for cat in Category}       # instead of hardcoding each value
+```
+
+## collections.deque
+
+```python
+from collections import deque
+
+q = deque()          # FIFO queue
+q.append(item)       # add to right
+q.popleft()          # remove from left
+len(q)               # length
+q[0]                 # peek at front (no pop)
+```
+
+## Forward references in dataclasses
+
+```python
+@dataclass
+class Reservation:
+    guest: "Guest"    # quotes when Guest is defined later in the file
+    room: "Room"
+```
+
 ## Common gotchas
 
 - Mutable default args: `def f(x=[])` shares the same list. Use `None` + guard.
@@ -151,3 +191,11 @@ class Member:
 - `filter()` returns an iterator, not a list — wrap in `list()` if needed.
 - `assertRaises` block exits on the first exception — isolate the call you expect to fail.
 - `set()` needs hashable objects — custom classes are hashable by default (by identity, not fields).
+- Float precision: `0.1 + 0.2 != 0.3` — use `round(x, 2)` for money.
+- `datetime.now()` as a default arg is evaluated once at definition time — use `None` + guard.
+
+## Discussion question prep
+
+- **Database tables:** one table per entity, FK goes on the "many" side, nullable FK for optional relationships
+- **What you'd improve:** mention missing IDs, better lookup structures, extracting repeated logic
+- **REST API:** each entity maps to a resource, use HTTP verbs (POST to create, GET to read, PUT/PATCH to update)
